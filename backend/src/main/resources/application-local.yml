@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:h2:file:./studytalk-local;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+studytalk:
+  jwt:
+    secret: local-only-insecure-development-key-do-not-use-in-production

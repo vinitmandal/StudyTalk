@@ -1,0 +1,16 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "StudyTalk API (local H2)",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/c",
+				"set SPRING_PROFILES_ACTIVE=local && mvn -f backend\\pom.xml spring-boot:run"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}
