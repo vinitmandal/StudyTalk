@@ -203,3 +203,5 @@ Run backend integration tests against an isolated in-memory H2 database. A live 
 ```powershell
 mvn -f backend\pom.xml test
 ```
+#   S t u d y T a l k  
+ 
