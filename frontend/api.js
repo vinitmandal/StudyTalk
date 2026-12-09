@@ -1,5 +1,6 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
 const SESSION_KEY = "studytalk.session";
+const ADMIN_SESSION_KEY = "studytalk.admin-session";
 
 export function getSession() {
   const rawSession = sessionStorage.getItem(SESSION_KEY);
@@ -32,7 +33,38 @@ export function clearSession() {
   sessionStorage.removeItem(SESSION_KEY);
 }
 
-export async function apiRequest(path, { session, ...options } = {}) {
+export function getAdminSession() {
+  const rawSession = sessionStorage.getItem(ADMIN_SESSION_KEY);
+  if (!rawSession) return null;
+
+  try {
+    const session = JSON.parse(rawSession);
+    if (!session.accessToken || !session.expiresAt || session.expiresAt <= Date.now()) {
+      clearAdminSession();
+      return null;
+    }
+    return session;
+  } catch {
+    clearAdminSession();
+    return null;
+  }
+}
+
+export function saveAdminSession(response) {
+  const session = {
+    accessToken: response.accessToken,
+    expiresAt: Date.now() + response.expiresInSeconds * 1000,
+    admin: response.admin,
+  };
+  sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
+  return session;
+}
+
+export function clearAdminSession() {
+  sessionStorage.removeItem(ADMIN_SESSION_KEY);
+}
+
+async function request(path, { session, onSessionExpired, ...options } = {}) {
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
@@ -61,14 +93,33 @@ export async function apiRequest(path, { session, ...options } = {}) {
     }
   }
   if (response.status === 401 && session?.accessToken) {
-    clearSession();
-    window.dispatchEvent(new Event("studytalk:session-expired"));
+    onSessionExpired?.();
   }
   if (!response.ok) {
     const fieldErrors = payload?.fields ? Object.values(payload.fields).join(" ") : "";
     throw new Error(fieldErrors || payload?.message || `Request failed (${response.status}).`);
   }
   return payload;
+}
+
+export function apiRequest(path, options = {}) {
+  return request(path, {
+    ...options,
+    onSessionExpired: () => {
+      clearSession();
+      window.dispatchEvent(new Event("studytalk:session-expired"));
+    },
+  });
+}
+
+export function adminApiRequest(path, options = {}) {
+  return request(path, {
+    ...options,
+    onSessionExpired: () => {
+      clearAdminSession();
+      window.dispatchEvent(new Event("studytalk:admin-session-expired"));
+    },
+  });
 }
 
 export async function apiBlob(path, { session, ...options } = {}) {

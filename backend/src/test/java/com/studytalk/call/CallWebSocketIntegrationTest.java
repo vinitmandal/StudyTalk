@@ -3,6 +3,7 @@ package com.studytalk.call;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,9 +12,11 @@ import com.studytalk.auth.AuthDtos.RegisterRequest;
 import com.studytalk.auth.AuthService;
 import com.studytalk.call.CallDtos.CallEvent;
 import com.studytalk.call.CallDtos.ClientSignal;
+import com.studytalk.security.JwtService;
 import java.lang.reflect.Type;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +47,9 @@ class CallWebSocketIntegrationTest {
     private AuthService authService;
 
     @Autowired
+    private JwtService jwtService;
+
+    @Autowired
     private MockMvc mockMvc;
 
     @Autowired
@@ -58,6 +64,16 @@ class CallWebSocketIntegrationTest {
         if (firstSession != null && firstSession.isConnected()) firstSession.disconnect();
         if (secondSession != null && secondSession.isConnected()) secondSession.disconnect();
         if (webSocketClient != null) webSocketClient.stop();
+    }
+
+    @Test
+    void centralAdminRoleCannotAuthenticateAsAStudentForCallSignaling() throws Exception {
+        AuthResponse student = registerStudent("role-isolation");
+        String adminRoleToken = jwtService.issueToken(student.student().username(), "ROLE_CENTRAL_ADMIN");
+        webSocketClient = new WebSocketStompClient(new StandardWebSocketClient());
+        webSocketClient.setMessageConverter(new MappingJackson2MessageConverter());
+
+        assertThrows(TimeoutException.class, () -> connect(adminRoleToken, 2));
     }
 
     @Test
@@ -187,6 +203,10 @@ class CallWebSocketIntegrationTest {
     }
 
     private StompSession connect(String token) throws Exception {
+        return connect(token, 8);
+    }
+
+    private StompSession connect(String token, long timeoutSeconds) throws Exception {
         StompHeaders headers = new StompHeaders();
         headers.add("Authorization", "Bearer " + token);
         CompletableFuture<StompSession> connected = new CompletableFuture<>();
@@ -207,7 +227,7 @@ class CallWebSocketIntegrationTest {
                         connected.completeExceptionally(exception);
                     }
                 });
-        return connected.get(8, TimeUnit.SECONDS);
+        return connected.get(timeoutSeconds, TimeUnit.SECONDS);
     }
 
     private CompletableFuture<CallEvent> subscribe(StompSession session) throws Exception {

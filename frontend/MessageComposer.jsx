@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Mic, Plus, Send, Smile, StopCircle, X } from "lucide-react";
 
 const emojis = ["😀", "😂", "🥰", "😊", "😉", "😍", "🤔", "😭", "😎", "👍", "👏", "🙏", "❤️", "💯", "🎉", "🔥", "📚", "✨"];
 const attachmentAccept = "image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm,video/mp4,video/webm,video/quicktime,.pdf,.txt,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx";
@@ -110,8 +111,8 @@ export default function MessageComposer({ onSend, sending, onError }) {
     <>
       {pendingFile && (
         <div className="st-chat-pending-file">
-          <span>📎 {pendingFile.name}</span>
-          <button type="button" className="st-workspace-link" onClick={() => setPendingFile(null)}>Remove</button>
+          <span>Attachment · {pendingFile.name}</span>
+          <button type="button" className="st-workspace-link" onClick={() => setPendingFile(null)}><X size={14} /> Remove</button>
         </div>
       )}
       {emojiOpen && (
@@ -123,9 +124,9 @@ export default function MessageComposer({ onSend, sending, onError }) {
       )}
       <form className="st-chat-composer" onSubmit={(event) => void submit(event)}>
         <button className="st-button st-button-secondary st-chat-tool" type="button"
-          aria-label="Choose emoji" aria-expanded={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}>😊</button>
+          aria-label="Choose emoji" aria-expanded={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}><Smile size={17} /></button>
         <label className="st-chat-attach" title="Attach image, audio, video, or document">
-          <span aria-hidden="true">＋</span>
+          <Plus size={18} />
           <input ref={fileInputRef} type="file" accept={attachmentAccept}
             onChange={(event) => chooseFile(event, false)} />
         </label>
@@ -134,15 +135,15 @@ export default function MessageComposer({ onSend, sending, onError }) {
         <input ref={gifInputRef} className="st-hidden-input" type="file" accept="image/gif"
           onChange={(event) => chooseFile(event, true)} />
         {recording ? (
-          <button className="st-button st-chat-recording" type="button" onClick={stopRecording}>Stop voice note</button>
+          <button className="st-button st-chat-recording" type="button" onClick={stopRecording}><StopCircle size={16} /> Stop</button>
         ) : (
           <button className="st-button st-button-secondary st-chat-record" type="button"
-            title="Record a voice note" aria-label="Record a voice note" onClick={() => void startRecording()}>🎙</button>
+            title="Record a voice note" aria-label="Record a voice note" onClick={() => void startRecording()}><Mic size={17} /></button>
         )}
         <textarea ref={textareaRef} aria-label="Write a message" rows="1" maxLength="4000" value={draft}
           onChange={(event) => setDraft(event.target.value)} placeholder="Write a message..." />
         <button className="st-button st-button-primary" type="submit"
-          disabled={sending || (!draft.trim() && !pendingFile)}>{sending ? "Sending..." : "Send"}</button>
+          disabled={sending || (!draft.trim() && !pendingFile)}>{sending ? "Sending..." : <><span>Send</span><Send size={15} /></>}</button>
       </form>
       <small className="st-chat-size-note">GIFs up to 20 MB; other attachments up to 15 MB.</small>
     </>

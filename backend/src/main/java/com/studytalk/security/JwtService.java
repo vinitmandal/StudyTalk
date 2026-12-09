@@ -32,9 +32,14 @@ public class JwtService {
     }
 
     public String issueToken(String username) {
+        return issueToken(username, "ROLE_STUDENT");
+    }
+
+    public String issueToken(String username, String role) {
         Date now = new Date();
         return Jwts.builder()
                 .subject(username)
+                .claim("role", role)
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))
                 .signWith(signingKey)
@@ -48,6 +53,11 @@ public class JwtService {
     public boolean isValid(String token, String expectedUsername) {
         return expectedUsername.equals(extractUsername(token))
                 && parseClaims(token).getExpiration().after(new Date());
+    }
+
+    public String extractRole(String token) {
+        Object role = parseClaims(token).get("role");
+        return role instanceof String ? (String) role : "ROLE_STUDENT";
     }
 
     private Claims parseClaims(String token) {

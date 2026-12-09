@@ -21,6 +21,8 @@ spring:
       max-request-size: 21MB
 
 studytalk:
+  admin:
+    setup-key: ${ADMIN_SETUP_KEY:}
   jwt:
     secret: ${JWT_SECRET}
     expiration: ${JWT_EXPIRATION_MS:900000}

@@ -1,5 +1,6 @@
 import { Client } from "@stomp/stompjs";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Clock3, Maximize2, Mic, MicOff, Minimize2, PhoneOff, Video, VideoOff, X } from "lucide-react";
 import { API_BASE_URL, apiRequest } from "./api.js";
 
 function CallIcon({ name }) {
@@ -29,14 +30,26 @@ function getSocketUrl() {
   return url.toString();
 }
 
+function formatCallDuration(seconds) {
+  const total = Math.max(0, seconds || 0);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remainingSeconds = total % 60;
+  if (hours) return `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
 export default function CallPanel({ session }) {
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
-  const [videoEnabled, setVideoEnabled] = useState(true);
+  const [videoEnabled, setVideoEnabled] = useState(false);
   const [micEnabled, setMicEnabled] = useState(true);
-  const [cameraEnabled, setCameraEnabled] = useState(true);
+  const [cameraEnabled, setCameraEnabled] = useState(false);
   const [remoteVideoReady, setRemoteVideoReady] = useState(false);
   const [matchedUsername, setMatchedUsername] = useState("");
+  const [callDuration, setCallDuration] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [previewOffset, setPreviewOffset] = useState({ x: 0, y: 0 });
   const clientRef = useRef(null);
   const peerRef = useRef(null);
   const localStreamRef = useRef(null);
@@ -44,6 +57,9 @@ export default function CallPanel({ session }) {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const roomIdRef = useRef(null);
+  const stageRef = useRef(null);
+  const callStartedAtRef = useRef(null);
+  const previewDragRef = useRef(null);
   const queuedSignalsRef = useRef([]);
   const queuedCandidatesRef = useRef([]);
   const stoppingRef = useRef(true);
@@ -58,6 +74,9 @@ export default function CallPanel({ session }) {
     setMatchedUsername("");
     queuedSignalsRef.current = [];
     queuedCandidatesRef.current = [];
+    callStartedAtRef.current = null;
+    setCallDuration(0);
+    setPreviewOffset({ x: 0, y: 0 });
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
     roomIdRef.current = null;
@@ -116,6 +135,7 @@ export default function CallPanel({ session }) {
     };
     peer.onconnectionstatechange = () => {
       if (peer.connectionState === "connected") {
+        if (!callStartedAtRef.current) callStartedAtRef.current = Date.now();
         setStatus("connected");
         setMessage("You are connected. Say hello to your study partner.");
       } else if (peer.connectionState === "failed") {
@@ -287,6 +307,22 @@ export default function CallPanel({ session }) {
     }
   }, [status]);
 
+  useEffect(() => {
+    if (status !== "connected" || !callStartedAtRef.current) return undefined;
+    const updateDuration = () => {
+      setCallDuration(Math.max(0, Math.floor((Date.now() - callStartedAtRef.current) / 1000)));
+    };
+    updateDuration();
+    const interval = window.setInterval(updateDuration, 1000);
+    return () => window.clearInterval(interval);
+  }, [status]);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => setFullscreen(document.fullscreenElement === stageRef.current);
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
   function toggleTrack(kind) {
     const stream = localStreamRef.current;
     if (!stream) return;
@@ -295,6 +331,41 @@ export default function CallPanel({ session }) {
     tracks.forEach((track) => { track.enabled = enabled; });
     if (kind === "audio") setMicEnabled(enabled);
     else setCameraEnabled(enabled);
+  }
+
+  async function toggleFullscreen() {
+    if (!stageRef.current || typeof stageRef.current.requestFullscreen !== "function") return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await stageRef.current.requestFullscreen();
+    } catch {
+      setMessage("Fullscreen mode is not available in this browser.");
+    }
+  }
+
+  function startPreviewDrag(event) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    previewDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: previewOffset.x,
+      offsetY: previewOffset.y,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function movePreview(event) {
+    const drag = previewDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    setPreviewOffset({
+      x: drag.offsetX + event.clientX - drag.startX,
+      y: drag.offsetY + event.clientY - drag.startY,
+    });
+  }
+
+  function stopPreviewDrag(event) {
+    if (previewDragRef.current?.pointerId === event.pointerId) previewDragRef.current = null;
   }
 
   const inCall = status === "matched" || status === "calling" || status === "connected";
@@ -316,7 +387,7 @@ export default function CallPanel({ session }) {
       </header>
 
       {inCall ? (
-        <div className={`st-call-stage ${remoteVideoReady ? "has-remote-video" : ""}`}>
+        <div ref={stageRef} className={`st-call-stage ${remoteVideoReady ? "has-remote-video" : ""}`}>
           <video className="st-call-remote-video" ref={remoteVideoRef} autoPlay playsInline aria-label={`${participantName} video`} />
           {!remoteVideoReady && (
             <div className="st-call-placeholder">
@@ -330,8 +401,20 @@ export default function CallPanel({ session }) {
             <span><b>{participantName}</b><small>{status === "connected" ? "Study partner" : "Establishing a secure connection"}</small></span>
           </div>
           <span className="st-call-stage-status"><i />{status === "connected" ? "Call connected" : "Connecting securely"}</span>
+          <div className="st-call-stage-meta">
+            {status === "connected" && <span><Clock3 size={13} /> {formatCallDuration(callDuration)}</span>}
+            {typeof stageRef.current?.requestFullscreen === "function" && (
+              <button type="button" onClick={() => void toggleFullscreen()}
+                aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}>
+                {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              </button>
+            )}
+          </div>
           {localStreamRef.current?.getVideoTracks().length > 0 && (
-            <div className="st-call-video-local">
+            <div className="st-call-video-local"
+              style={{ transform: `translate(${previewOffset.x}px, ${previewOffset.y}px)` }}
+              onPointerDown={startPreviewDrag} onPointerMove={movePreview} onPointerUp={stopPreviewDrag}
+              onPointerCancel={stopPreviewDrag}>
               <video ref={localVideoRef} autoPlay muted playsInline aria-label="Your camera preview" />
               {!cameraEnabled && <span><CallIcon name="cameraOff" /> Camera off</span>}
               <small>You</small>
@@ -349,8 +432,8 @@ export default function CallPanel({ session }) {
             {searching && <span className="st-call-search-progress"><i /><i /><i /><small>Searching for a study partner</small></span>}
           </div>
           {searching && (
-            <button type="button" className="st-button st-call-cancel" onClick={() => stopSession(true, "idle", "You left the call queue.")}>
-              <CallIcon name="x" /> Cancel matching
+            <button type="button" className="st-button st-call-cancel is-enabled" onClick={() => stopSession(true, "idle", "You left the call queue.")}>
+              <X size={18} strokeWidth={2.4} /> Cancel matching
             </button>
           )}
         </div>
@@ -377,19 +460,19 @@ export default function CallPanel({ session }) {
               onClick={() => toggleTrack("audio")} disabled={!localStreamRef.current?.getAudioTracks().length}
               aria-label={micEnabled ? "Mute microphone" : "Unmute microphone"} aria-pressed={!micEnabled}
               title={micEnabled ? "Mute microphone" : "Unmute microphone"}>
-              <CallIcon name={micEnabled ? "mic" : "micOff"} /><span>{micEnabled ? "Mute" : "Unmute"}</span>
+              {micEnabled ? <Mic size={23} /> : <MicOff size={23} />}<span>{micEnabled ? "Mute" : "Unmute"}</span>
             </button>
             {videoEnabled && (
               <button type="button" className={`st-call-control ${cameraEnabled ? "" : "is-off"}`}
                 onClick={() => toggleTrack("video")} disabled={!localStreamRef.current?.getVideoTracks().length}
                 aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"} aria-pressed={!cameraEnabled}
                 title={cameraEnabled ? "Turn camera off" : "Turn camera on"}>
-                <CallIcon name={cameraEnabled ? "camera" : "cameraOff"} /><span>{cameraEnabled ? "Camera" : "Camera off"}</span>
+                {cameraEnabled ? <Video size={23} /> : <VideoOff size={23} />}<span>{cameraEnabled ? "Camera" : "Camera off"}</span>
               </button>
             )}
             <button type="button" className="st-call-control st-call-control-end"
               onClick={() => stopSession(true, "idle", "Call ended.")} aria-label="End call" title="End call">
-              <CallIcon name="x" /><span>End call</span>
+              <PhoneOff size={23} /><span>End call</span>
             </button>
           </>
         )}

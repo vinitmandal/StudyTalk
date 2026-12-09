@@ -1,5 +1,6 @@
 package com.studytalk.security;
 
+import com.studytalk.admin.CentralAdminRepository;
 import com.studytalk.user.UserRepository;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -20,10 +21,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final CentralAdminRepository centralAdminRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UserRepository userRepository,
+            CentralAdminRepository centralAdminRepository) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.centralAdminRepository = centralAdminRepository;
     }
 
     @Override
@@ -35,10 +41,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(7);
             try {
                 String username = jwtService.extractUsername(token);
+                String role = jwtService.extractRole(token);
                 if (SecurityContextHolder.getContext().getAuthentication() == null
-                        && jwtService.isValid(token, username)
-                        && userRepository.existsByUsernameIgnoreCase(username)) {
-                    UserDetails principal = User.withUsername(username).password("").authorities("ROLE_STUDENT").build();
+                        && jwtService.isValid(token, username)) {
+                    UserDetails principal;
+                    if ("ROLE_CENTRAL_ADMIN".equals(role)) {
+                        if (centralAdminRepository.findByUsernameIgnoreCase(username)
+                                .filter(com.studytalk.admin.CentralAdmin::isActive).isEmpty()) {
+                            filterChain.doFilter(request, response);
+                            return;
+                        }
+                        principal = User.withUsername(username).password("")
+                                .authorities("ROLE_CENTRAL_ADMIN").build();
+                    } else if ("ROLE_STUDENT".equals(role)
+                            && userRepository.existsByUsernameIgnoreCase(username)) {
+                        principal = User.withUsername(username).password("")
+                                .authorities("ROLE_STUDENT").build();
+                    } else {
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

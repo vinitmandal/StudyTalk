@@ -1,15 +1,30 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  Download,
+  FileAudio,
+  FileImage,
+  FileText,
+  Image,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Video,
+  X,
+} from "lucide-react";
 import { apiBlob, apiRequest } from "./api.js";
 import MessageComposer from "./MessageComposer.jsx";
 
 export default function ChatSection({ session, friends, selectedUsername, onSelectFriend }) {
   const [messages, setMessages] = useState([]);
+  const [contactQuery, setContactQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const messagesEndRef = useRef(null);
   const activeUsername = friends.some((friend) => friend.username === selectedUsername)
     ? selectedUsername : friends[0]?.username || "";
+  const filteredFriends = friends.filter((friend) =>
+    friend.username.toLowerCase().includes(contactQuery.trim().toLowerCase()));
 
   useEffect(() => {
     if (activeUsername !== selectedUsername) onSelectFriend(activeUsername);
@@ -74,9 +89,19 @@ export default function ChatSection({ session, friends, selectedUsername, onSele
     <section className="st-chat-workspace" aria-label="Private chats">
       <aside className="st-chat-contacts">
         <div className="st-chat-contacts-heading"><span className="st-section-kicker">PRIVATE MESSAGES</span><h2>Chats</h2></div>
+        {friends.length > 0 && (
+          <label className="st-chat-contact-search">
+            <Search size={15} />
+            <input type="search" value={contactQuery} onChange={(event) => setContactQuery(event.target.value)}
+              placeholder="Search conversations" aria-label="Search conversations" />
+            {contactQuery && <button type="button" onClick={() => setContactQuery("")} aria-label="Clear conversation search"><X size={14} /></button>}
+          </label>
+        )}
         {friends.length === 0 ? (
           <p className="st-workspace-empty">Accept a friend request to start a private chat.</p>
-        ) : friends.map((friend) => (
+        ) : filteredFriends.length === 0 ? (
+          <p className="st-workspace-empty">No conversations match your search.</p>
+        ) : filteredFriends.map((friend) => (
           <button key={friend.username} type="button"
             className={`st-chat-contact ${activeUsername === friend.username ? "active" : ""}`}
             onClick={() => onSelectFriend(friend.username)}>
@@ -97,7 +122,7 @@ export default function ChatSection({ session, friends, selectedUsername, onSele
           <>
             <header className="st-chat-conversation-header">
               <span className="st-profile-avatar">{activeUsername.slice(0, 1)}</span>
-              <span><b>{activeUsername}</b><small>Friends-only conversation</small></span>
+              <span className="st-chat-conversation-title"><b>{activeUsername}</b><small><ShieldCheck size={12} /> Friends-only conversation</small></span>
             </header>
             {error && <p className="st-chat-error" role="alert">{error}</p>}
             <div className="st-chat-messages" aria-live="polite">
@@ -146,17 +171,19 @@ export function ChatAttachment({ session, message }) {
     return (
       <div className="st-chat-attachment-error" role="alert">
         <p>{error}</p>
-        <button type="button" className="st-workspace-link" onClick={() => void loadAttachment()}>Try again</button>
+        <button type="button" className="st-workspace-link" onClick={() => void loadAttachment()}><RefreshCw size={13} /> Try again</button>
       </div>
     );
   }
   const type = message.attachmentContentType || "";
   if (!url) {
+    const AttachmentIcon = type.startsWith("image/") ? Image : type.startsWith("audio/") ? FileAudio
+      : type.startsWith("video/") ? Video : type === "application/pdf" || type === "text/plain" ? FileText : Download;
     const action = type.startsWith("image/") ? "View image" : type.startsWith("audio/") ? "Play audio"
       : type.startsWith("video/") ? "Play video" : "Load file";
     return (
       <button className="st-chat-attachment-load" type="button" disabled={loading} onClick={() => void loadAttachment()}>
-        {loading ? "Loading..." : `${action}: ${message.attachmentName} · ${formatBytes(message.attachmentSize)}`}
+        {loading ? <><RefreshCw size={14} /> Loading...</> : <><AttachmentIcon size={15} /><span><b>{action}</b><small>{message.attachmentName} · {formatBytes(message.attachmentSize)}</small></span></>}
       </button>
     );
   }
@@ -166,7 +193,7 @@ export function ChatAttachment({ session, message }) {
       {type.startsWith("image/") ? <img src={url} alt={message.attachmentName} loading="lazy" /> : null}
       {type.startsWith("audio/") ? <audio controls src={url}>{message.attachmentName}</audio> : null}
       {type.startsWith("video/") ? <video controls preload="metadata" src={url}>{message.attachmentName}</video> : null}
-      <a href={url} download={message.attachmentName}>📎 {message.attachmentName} · {formatBytes(message.attachmentSize)}</a>
+      <a href={url} download={message.attachmentName}><Download size={14} /> {message.attachmentName} · {formatBytes(message.attachmentSize)}</a>
     </div>
   );
 }

@@ -11,6 +11,8 @@ spring:
     enabled: true
 
 studytalk:
+  admin:
+    setup-key: test-central-admin-bootstrap-key
   jwt:
     secret: test-only-signing-key-with-at-least-32-bytes
     expiration: 900000

@@ -9,5 +9,7 @@ spring:
       ddl-auto: validate
 
 studytalk:
+  admin:
+    setup-key: ${ADMIN_SETUP_KEY:}
   jwt:
     secret: local-only-insecure-development-key-do-not-use-in-production

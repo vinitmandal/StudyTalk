@@ -101,6 +101,7 @@ public class CallWebSocketConfig implements WebSocketMessageBrokerConfigurer {
         try {
             String username = jwtService.extractUsername(header.substring(7));
             if (!jwtService.isValid(header.substring(7), username)
+                    || !"ROLE_STUDENT".equals(jwtService.extractRole(header.substring(7)))
                     || !userRepository.existsByUsernameIgnoreCase(username)) {
                 throw new MessageDeliveryException("The call signaling token is invalid or expired.");
             }

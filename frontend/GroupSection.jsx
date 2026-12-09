@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Crown, LogOut, Plus, Search, ShieldCheck, UserPlus, Users, X } from "lucide-react";
 import { apiRequest } from "./api.js";
 import { ChatAttachment } from "./ChatSection.jsx";
 import MessageComposer from "./MessageComposer.jsx";
 
 export default function GroupSection({ session, friends }) {
   const [groups, setGroups] = useState([]);
+  const [groupQuery, setGroupQuery] = useState("");
   const [activeGroupId, setActiveGroupId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [groupName, setGroupName] = useState("");
@@ -20,6 +22,8 @@ export default function GroupSection({ session, friends }) {
   const [notice, setNotice] = useState("");
   const messagesEndRef = useRef(null);
   const activeGroup = groups.find((group) => group.id === activeGroupId) || groups[0] || null;
+  const filteredGroups = groups.filter((group) =>
+    group.name.toLowerCase().includes(groupQuery.trim().toLowerCase()));
 
   const loadGroups = useCallback(async () => {
     try {
@@ -191,8 +195,16 @@ export default function GroupSection({ session, friends }) {
       {notice && <div className="st-workspace-notice" role="status">{notice}</div>}
       <div className="st-groups-toolbar">
         <div><span className="st-section-kicker">STUDY TOGETHER</span><p>Create a private group with your accepted friends. Groups can include up to 50 students.</p></div>
+        {groups.length > 0 && (
+          <label className="st-group-search">
+            <Search size={15} />
+            <input type="search" value={groupQuery} onChange={(event) => setGroupQuery(event.target.value)}
+              placeholder="Search groups" aria-label="Search groups" />
+            {groupQuery && <button type="button" onClick={() => setGroupQuery("")} aria-label="Clear group search"><X size={14} /></button>}
+          </label>
+        )}
         <button className="st-button st-button-primary" type="button" onClick={() => setShowCreate(!showCreate)}>
-          {showCreate ? "Cancel" : "＋ Create group"}
+          {showCreate ? <><X size={15} /> Cancel</> : <><Plus size={16} /> Create group</>}
         </button>
       </div>
 
@@ -231,12 +243,13 @@ export default function GroupSection({ session, friends }) {
           <div className="st-chat-contacts-heading"><span className="st-section-kicker">YOUR GROUPS</span><h2>Groups</h2></div>
           {loading && groups.length === 0 ? <p className="st-workspace-empty">Loading your groups...</p> : null}
           {!loading && groups.length === 0 ? <p className="st-workspace-empty">Create a group to study together.</p> : null}
-          {groups.map((group) => (
+          {!loading && groups.length > 0 && filteredGroups.length === 0 ? <p className="st-workspace-empty">No groups match your search.</p> : null}
+          {filteredGroups.map((group) => (
             <button type="button" key={group.id}
               className={`st-chat-contact ${activeGroup?.id === group.id ? "active" : ""}`}
               onClick={() => setActiveGroupId(group.id)}>
-              <span className="st-profile-avatar">♧</span>
-              <span><b>{group.name}</b><small>{group.members.length} members</small></span>
+              <span className="st-profile-avatar st-group-avatar"><Users size={18} /></span>
+              <span><b>{group.name}</b><small>{group.members.length} {group.members.length === 1 ? "member" : "members"} · {group.ownerUsername === session.student.username ? "You own this group" : "Member"}</small></span>
             </button>
           ))}
         </aside>
@@ -244,23 +257,23 @@ export default function GroupSection({ session, friends }) {
         <div className="st-chat-conversation">
           {!activeGroup ? (
             <div className="st-chat-placeholder">
-              <span className="st-profile-avatar">♧</span>
+              <span className="st-profile-avatar st-group-avatar"><Users size={22} /></span>
               <h2>Group study chats</h2>
               <p>Create a group and add friends to share messages, emoji, GIFs, photos, documents, audio, and video.</p>
             </div>
           ) : (
             <>
               <header className="st-chat-conversation-header st-group-header">
-                <span className="st-profile-avatar">♧</span>
-                <span><b>{activeGroup.name}</b><small>{activeGroup.members.length} members · Created by {activeGroup.ownerUsername}</small></span>
+                <span className="st-profile-avatar st-group-avatar"><Users size={19} /></span>
+                <span className="st-group-title"><b>{activeGroup.name}</b><small><ShieldCheck size={12} /> {activeGroup.members.length} members · Created by {activeGroup.ownerUsername}</small></span>
                 {activeGroup.ownerUsername === session.student.username && addableFriends.length > 0 ? (
                   <button className="st-button st-button-secondary st-group-leave" type="button"
                     onClick={() => setShowAddMembers((visible) => !visible)}
                     aria-expanded={showAddMembers}>
-                    {showAddMembers ? "Cancel" : "＋ Add members"}
+                    {showAddMembers ? <><X size={15} /> Cancel</> : <><UserPlus size={15} /> Add members</>}
                   </button>
                 ) : activeGroup.ownerUsername !== session.student.username ? (
-                  <button className="st-button st-button-secondary st-group-leave" type="button" onClick={() => void leaveGroup()}>Leave</button>
+                  <button className="st-button st-button-secondary st-group-leave" type="button" onClick={() => void leaveGroup()}><LogOut size={15} /> Leave</button>
                 ) : null}
               </header>
               {showAddMembers && activeGroup.ownerUsername === session.student.username && (
@@ -297,6 +310,7 @@ export default function GroupSection({ session, friends }) {
               <div className="st-group-members" aria-label="Group members">
                 {activeGroup.members.map((username) => (
                   <span key={username} className={username === activeGroup.ownerUsername ? "owner" : ""}>
+                    {username === activeGroup.ownerUsername && <Crown size={12} />}
                     {username}{username === activeGroup.ownerUsername ? " · admin" : ""}
                   </span>
                 ))}

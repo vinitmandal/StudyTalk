@@ -1,4 +1,32 @@
 import { useCallback, useEffect, useState } from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Copy,
+  Home,
+  Monitor,
+  MoreHorizontal,
+  Palette,
+  MessageCircle,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Moon,
+  Phone,
+  Plus,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sun,
+  UserPlus,
+  UserCircle,
+  UserRoundSearch,
+  UsersRound,
+} from "lucide-react";
 import { apiRequest } from "./api.js";
 import CallPanel from "./CallPanel.jsx";
 import ChatSection from "./ChatSection.jsx";
@@ -7,7 +35,27 @@ import GroupSection from "./GroupSection.jsx";
 
 const sections = ["Overview", "People", "Friends", "Chats", "Groups", "Calls", "Profile"];
 
-export default function Dashboard({ session, lightMode, onThemeToggle, onSignOut }) {
+const sectionIcons = {
+  Overview: LayoutDashboard,
+  People: UserRoundSearch,
+  Friends: UsersRound,
+  Chats: MessageCircle,
+  Groups: UsersRound,
+  Calls: Phone,
+  Profile: UserCircle,
+};
+
+const overviewFeatures = [
+  { icon: MessageCircle, title: "Conversations", description: "Chat privately with accepted friends. Send text, images, files, audio, and video.", section: "Chats" },
+  { icon: UsersRound, title: "Groups", description: "Create a private group with accepted friends and study together.", section: "Groups" },
+  { icon: BookOpen, title: "Study materials", description: "Uploads and sharing are not available yet.", section: null },
+  { icon: Phone, title: "Calls", description: "Random one-to-one matching is available. Both students must join the call queue.", section: "Calls" },
+];
+
+export default function Dashboard({ session, lightMode, themeMode, onThemeModeChange, onThemeToggle, onSignOut }) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => (
+    window.localStorage.getItem("studytalk.sidebar") === "collapsed"
+  ));
   const [section, setSection] = useState("Overview");
   const [profile, setProfile] = useState(session.student);
   const [displayName, setDisplayName] = useState(session.student.displayName || "");
@@ -27,6 +75,8 @@ export default function Dashboard({ session, lightMode, onThemeToggle, onSignOut
   const [savingProfile, setSavingProfile] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [copiedUsername, setCopiedUsername] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
   const loadCallHistory = useCallback(async (showLoading = false) => {
     if (showLoading) setCallHistoryLoading(true);
@@ -153,29 +203,53 @@ export default function Dashboard({ session, lightMode, onThemeToggle, onSignOut
     }
   }
 
+  function toggleSidebar() {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      window.localStorage.setItem("studytalk.sidebar", next ? "collapsed" : "expanded");
+      return next;
+    });
+  }
+
+  async function copyUsername() {
+    try {
+      await navigator.clipboard.writeText(profile.username);
+      setCopiedUsername(true);
+      window.setTimeout(() => setCopiedUsername(false), 1800);
+    } catch {
+      setError("Your browser blocked clipboard access. You can copy the username manually.");
+    }
+  }
+
   return (
-    <main className={`st-workspace ${lightMode ? "light-mode" : ""}`}>
+    <main className={`st-workspace st-workspace-modern ${lightMode ? "light-mode" : ""} ${sidebarCollapsed ? "is-collapsed" : ""}`}>
       <aside className="st-workspace-sidebar">
         <a className="st-brand" href="#workspace" aria-label="StudyTalk workspace">
-          <span className="st-brand-mark">🎓</span><span>Study<span>Talk</span></span>
+          <span className="st-brand-mark"><GraduationCap size={20} /></span><span className="st-brand-name">Study<span>Talk</span></span>
         </a>
+        <button className="st-sidebar-collapse" type="button" onClick={toggleSidebar}
+          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed}>
+          {sidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
+        </button>
         <span className="st-workspace-label">YOUR WORKSPACE</span>
         <nav className="st-workspace-nav" aria-label="Workspace navigation">
-          {sections.map((item) => (
-            <button type="button" className={section === item ? "active" : ""} key={item}
-              onClick={() => { setSection(item); setError(""); setNotice(""); }}>
-              <span aria-hidden="true">{item === "Overview" ? "⌂" : item === "People" ? "♧"
-                : item === "Friends" ? "♡" : item === "Chats" ? "✉" : item === "Groups" ? "♧"
-                  : item === "Calls" ? "☎" : "◉"}</span>{item}
-            </button>
-          ))}
+          {sections.map((item) => {
+            const SectionIcon = sectionIcons[item];
+            return (
+              <button type="button" className={section === item ? "active" : ""} key={item}
+                title={sidebarCollapsed ? item : undefined}
+                onClick={() => { setSection(item); setError(""); setNotice(""); }}>
+                <span aria-hidden="true"><SectionIcon size={18} /></span><span className="st-nav-label">{item}</span>
+              </button>
+            );
+          })}
         </nav>
         <div className="st-workspace-sidebar-bottom">
-          <span className="st-account-name">{profile.username}</span>
-          <button className="st-workspace-link" type="button" onClick={onThemeToggle}>
-            {lightMode ? "Switch to dark theme" : "Switch to light theme"}
+          <span className="st-sidebar-account"><span className="st-sidebar-avatar">{(profile.displayName || profile.username).slice(0, 1).toUpperCase()}</span><span><b>{profile.displayName || profile.username}</b><small>{profile.username}</small></span></span>
+          <button className="st-workspace-link" type="button" onClick={onThemeToggle} title={lightMode ? "Switch to dark theme" : "Switch to light theme"}>
+            {lightMode ? <Moon size={16} /> : <Sun size={16} />}<span>{lightMode ? "Dark theme" : "Light theme"}</span>
           </button>
-          <button className="st-workspace-link" type="button" onClick={onSignOut}>Sign out</button>
+          <button className="st-workspace-link" type="button" onClick={onSignOut}><LogOut size={16} /><span>Sign out</span></button>
         </div>
       </aside>
 
@@ -186,7 +260,32 @@ export default function Dashboard({ session, lightMode, onThemeToggle, onSignOut
             <h1>{section === "Overview" ? `Welcome, ${profile.displayName || profile.username}` : section}</h1>
             {section === "Calls" && <p className="st-workspace-header-subtitle">Connect with students, wherever you study.</p>}
           </div>
-          <span className="st-private-badge"><span /> Private account</span>
+          <div className="st-workspace-header-actions">
+            <button className="st-mobile-more-button" type="button"
+              aria-label="Open more navigation" aria-expanded={moreMenuOpen}
+              onClick={() => setMoreMenuOpen((open) => !open)}>
+              <MoreHorizontal size={19} />
+            </button>
+            {moreMenuOpen && (
+              <div className="st-mobile-more-menu" role="menu" aria-label="More workspace sections">
+                {[
+                  ["Friends", UsersRound],
+                  ["Groups", UsersRound],
+                  ["Calls", Phone],
+                ].map(([name, MenuIcon]) => (
+                  <button type="button" role="menuitem" key={name} onClick={() => {
+                    setSection(name);
+                    setMoreMenuOpen(false);
+                    setError("");
+                    setNotice("");
+                  }}>
+                    <MenuIcon size={16} /><span>{name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <span className="st-private-badge"><ShieldCheck size={15} /> <span /> Private account</span>
+          </div>
         </header>
 
         {error && <div className="st-workspace-alert" role="alert">{error}</div>}
@@ -201,26 +300,24 @@ export default function Dashboard({ session, lightMode, onThemeToggle, onSignOut
                 <h2>{profile.username}</h2>
                 <p>Your email address is private and is not shown to other students.</p>
               </div>
-              <button type="button" className="st-button st-button-secondary" onClick={() => setSection("Profile")}>Edit profile</button>
+              <button type="button" className="st-button st-button-secondary" onClick={() => setSection("Profile")}><Settings size={16} /> Edit profile</button>
             </article>
             <div className="st-workspace-section-heading">
               <div><span className="st-section-kicker">BUILDING YOUR STUDY SPACE</span><h2>Workspace features</h2></div>
             </div>
             <div className="st-workspace-feature-grid">
-              {[
-                ["💬", "Conversations", "Chat privately with accepted friends. Send text, images, files, audio, and video.", true],
-                ["👥", "Groups", "Create a private group with accepted friends and study together.", true],
-                ["📚", "Study materials", "Uploads and sharing are not available yet."],
-                ["📹", "Calls", "Random one-to-one matching is available. Both students must join the call queue.", true],
-              ].map(([icon, title, description, available]) => (
-                available ? (
+              {overviewFeatures.map(({ icon: FeatureIcon, title, description, section: featureSection }) => (
+                featureSection ? (
                   <button className="st-workspace-feature st-workspace-feature-button" key={title} type="button"
-                    onClick={() => setSection(title === "Calls" ? "Calls" : title === "Groups" ? "Groups" : "Chats")}>
-                    <span>{icon}</span><h3>{title}</h3><p>{description}</p><small>{title === "Calls" ? "OPEN CALLS →" : title === "Groups" ? "OPEN GROUPS →" : "OPEN CHATS →"}</small>
+                    onClick={() => setSection(featureSection)}>
+                    <span className="st-workspace-feature-icon"><FeatureIcon size={21} /></span>
+                    <h3>{title}</h3><p>{description}</p>
+                    <small>OPEN {title.toUpperCase()} <ArrowRight size={13} /></small>
                   </button>
                 ) : (
                 <article className="st-workspace-feature" key={title}>
-                  <span>{icon}</span><h3>{title}</h3><p>{description}</p><small>NOT AVAILABLE YET</small>
+                  <span className="st-workspace-feature-icon"><FeatureIcon size={21} /></span>
+                  <h3>{title}</h3><p>{description}</p><small>NOT AVAILABLE YET</small>
                 </article>
                 )
               ))}
@@ -234,8 +331,11 @@ export default function Dashboard({ session, lightMode, onThemeToggle, onSignOut
             <h2>Search by generated username</h2>
             <p>Search uses student usernames only. Email addresses are never searchable or returned. Send a request to connect; students must accept before you can chat.</p>
             <form className="st-people-search" onSubmit={searchPeople}>
-              <input aria-label="Student username prefix" value={query} onChange={(event) => setQuery(event.target.value)}
-                placeholder="Enter at least 3 username characters" minLength="3" maxLength="20" required />
+              <label className="st-people-search-field">
+                <Search size={16} />
+                <input aria-label="Student username prefix" value={query} onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Enter at least 3 username characters" minLength="3" maxLength="20" required />
+              </label>
               <button className="st-button st-button-primary" type="submit" disabled={loadingSearch}>
                 {loadingSearch ? "Searching..." : "Search"}
               </button>
@@ -276,28 +376,102 @@ export default function Dashboard({ session, lightMode, onThemeToggle, onSignOut
         )}
 
         {section === "Profile" && (
-          <section className="st-workspace-panel">
-            <span className="st-section-kicker">ACCOUNT PROFILE</span>
-            <h2>Manage your profile</h2>
-            {loadingProfile ? <p>Loading your profile...</p> : (
-              <form className="st-profile-form" onSubmit={saveProfile}>
-                <label>Generated username<input value={profile.username} readOnly /></label>
-                <label>Display name<input value={displayName} maxLength="80" required
-                  onChange={(event) => setDisplayName(event.target.value)} /></label>
-                <label>Bio<textarea value={bio} maxLength="500" rows="4"
-                  onChange={(event) => setBio(event.target.value)} /></label>
-                <label>Profile visibility
-                  <select value={visibility} onChange={(event) => setVisibility(event.target.value)}>
-                    <option value="USERNAME">Username only</option>
-                    <option value="PUBLIC">Display name and bio visible</option>
-                  </select>
-                </label>
-                <button className="st-button st-button-primary" type="submit" disabled={savingProfile}>
-                  {savingProfile ? "Saving..." : "Save profile"}
-                </button>
-              </form>
+          <div className="st-profile-settings">
+            <section className="st-profile-identity-card">
+              <div className="st-profile-identity-avatar">{(profile.displayName || profile.username).slice(0, 1).toUpperCase()}</div>
+              <div className="st-profile-identity-copy">
+                <span className="st-section-kicker">YOUR STUDENT PROFILE</span>
+                <h2>{profile.displayName || profile.username}</h2>
+                <div className="st-profile-username-row">
+                  <span>{profile.username}</span>
+                  <button type="button" onClick={() => void copyUsername()}
+                    aria-label="Copy generated username">
+                    {copiedUsername ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy</>}
+                  </button>
+                </div>
+              </div>
+              <span className="st-profile-private-badge"><ShieldCheck size={15} /> Private account</span>
+            </section>
+
+            {loadingProfile ? (
+              <section className="st-workspace-panel st-profile-loading" role="status">Loading your profile…</section>
+            ) : (
+              <div className="st-profile-settings-grid">
+                <section className="st-workspace-panel st-profile-edit-card">
+                  <div className="st-profile-settings-heading">
+                    <span className="st-profile-settings-icon"><UserCircle size={19} /></span>
+                    <div><span className="st-section-kicker">PROFILE DETAILS</span><h2>Edit profile</h2></div>
+                  </div>
+                  <form className="st-profile-form" onSubmit={saveProfile}>
+                    <label>Generated username
+                      <input value={profile.username} readOnly />
+                    </label>
+                    <label>Display name
+                      <input value={displayName} maxLength="80" required
+                        onChange={(event) => setDisplayName(event.target.value)} />
+                    </label>
+                    <label>Bio
+                      <textarea value={bio} maxLength="500" rows="5"
+                        onChange={(event) => setBio(event.target.value)} placeholder="Share a little about your studies..." />
+                    </label>
+                    <label>Profile visibility
+                      <select value={visibility} onChange={(event) => setVisibility(event.target.value)}>
+                        <option value="USERNAME">Username only</option>
+                        <option value="PUBLIC">Display name and bio visible</option>
+                      </select>
+                    </label>
+                    <div className="st-profile-visibility-note">
+                      <ShieldCheck size={16} />
+                      <span>{visibility === "PUBLIC"
+                        ? "Your display name and bio can be shown in username search."
+                        : "Only your generated username is shown in search; email stays private."}</span>
+                    </div>
+                    <button className="st-button st-button-primary" type="submit" disabled={savingProfile}>
+                      {savingProfile ? "Saving..." : "Save profile"}
+                    </button>
+                  </form>
+                </section>
+
+                <section className="st-workspace-panel st-profile-preferences-card">
+                  <div className="st-profile-settings-heading">
+                    <span className="st-profile-settings-icon"><Palette size={19} /></span>
+                    <div><span className="st-section-kicker">APPEARANCE</span><h2>Theme preference</h2></div>
+                  </div>
+                  <div className="st-theme-options" role="radiogroup" aria-label="Theme preference">
+                    {[
+                      ["system", "System", Monitor],
+                      ["light", "Light", Sun],
+                      ["dark", "Dark", Moon],
+                    ].map(([value, label, ThemeIcon]) => (
+                      <button type="button" role="radio" aria-checked={(themeMode || "system") === value}
+                        className={(themeMode || "system") === value ? "active" : ""}
+                        key={value} onClick={() => onThemeModeChange?.(value)}>
+                        <ThemeIcon size={17} /><span>{label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="st-profile-setting-note">The System option follows your device appearance automatically.</p>
+
+                  <div className="st-profile-preference-divider" />
+
+                  <div className="st-profile-setting-row">
+                    <span className="st-profile-settings-icon"><ShieldCheck size={18} /></span>
+                    <div>
+                      <b>Private identity</b>
+                      <small>Email addresses are never shown in profiles or search results.</small>
+                    </div>
+                  </div>
+                  <div className="st-profile-setting-row">
+                    <span className="st-profile-settings-icon"><UserRoundSearch size={18} /></span>
+                    <div>
+                      <b>Username discovery</b>
+                      <small>{visibility === "PUBLIC" ? "Your display name and bio are visible in public profile search." : "Student discovery uses your generated username."}</small>
+                    </div>
+                  </div>
+                </section>
+              </div>
             )}
-          </section>
+          </div>
         )}
 
         {section === "Calls" && (
@@ -361,6 +535,27 @@ export default function Dashboard({ session, lightMode, onThemeToggle, onSignOut
           </>
         )}
       </section>
+      <nav className="st-mobile-bottom-nav" aria-label="Mobile workspace navigation">
+        {[
+          ["Overview", "Home", Home],
+          ["People", "Explore", Compass],
+          ["Groups", "Create", Plus],
+          ["Chats", "Chats", MessageCircle],
+          ["Profile", "Profile", UserCircle],
+        ].map(([target, label, NavIcon]) => (
+          <button type="button" key={target}
+            className={section === target ? "active" : ""}
+            aria-current={section === target ? "page" : undefined}
+            onClick={() => {
+              setSection(target);
+              setMoreMenuOpen(false);
+              setError("");
+              setNotice("");
+            }}>
+            <NavIcon size={20} /><span>{label}</span>
+          </button>
+        ))}
+      </nav>
     </main>
   );
 }
@@ -391,13 +586,13 @@ function PersonRelationshipAction({ person, overview, onAdd, onChat, onFriends }
   const blocked = overview.blockedUsers.includes(person.username);
 
   if (friend) {
-    return <button className="st-button st-button-secondary" type="button" onClick={onChat}>Chat</button>;
+    return <button className="st-button st-button-secondary" type="button" onClick={onChat}><MessageCircle size={15} /> Chat</button>;
   }
   if (incoming) {
-    return <button className="st-button st-button-secondary" type="button" onClick={onFriends}>Review request</button>;
+    return <button className="st-button st-button-secondary" type="button" onClick={onFriends}><UserRoundSearch size={15} /> Review request</button>;
   }
   return (
     <button className="st-button st-button-secondary" type="button" disabled={outgoing || blocked}
-      onClick={onAdd}>{blocked ? "Blocked" : outgoing ? "Request sent" : "Add friend"}</button>
+      onClick={onAdd}>{blocked ? "Blocked" : outgoing ? "Request sent" : <><UserPlus size={15} /> Add friend</>}</button>
   );
 }

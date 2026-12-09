@@ -1,4 +1,5 @@
 import { apiRequest } from "./api.js";
+import { Check, Clock3, MessageCircle, ShieldCheck, ShieldOff, X } from "lucide-react";
 
 export default function FriendSection({ session, overview, onRefresh, onOpenChat, onError, onNotice }) {
   async function respond(request, action) {
@@ -52,8 +53,8 @@ export default function FriendSection({ session, overview, onRefresh, onOpenChat
                 <span className="st-profile-avatar">{request.username.slice(0, 1)}</span>
                 <span className="st-social-person"><b>{request.username}</b><small>Wants to connect with you</small></span>
                 <span className="st-social-actions">
-                  <button className="st-button st-button-primary" type="button" onClick={() => void respond(request, "accept")}>Accept</button>
-                  <button className="" type="button" onClick={() => void respond(request, "reject")}>Reject</button>
+                  <button className="st-button st-button-primary" type="button" onClick={() => void respond(request, "accept")}><Check size={15} /> Accept</button>
+                  <button className="st-social-reject" type="button" onClick={() => void respond(request, "reject")}><X size={15} /> Reject</button>
                 </span>
               </li>
             ))}
@@ -74,8 +75,8 @@ export default function FriendSection({ session, overview, onRefresh, onOpenChat
                 <span className="st-profile-avatar">{friend.username.slice(0, 1)}</span>
                 <span className="st-social-person"><b>{friend.username}</b><small>Friends since {new Date(friend.friendsSince).toLocaleDateString()}</small></span>
                 <span className="st-social-actions">
-                  <button className="st-button st-button-primary" type="button" onClick={() => onOpenChat(friend.username)}>Message</button>
-                  <button className="st-button st-call-end" type="button" onClick={() => void block(friend.username)}>Block</button>
+                  <button className="st-button st-button-primary" type="button" onClick={() => onOpenChat(friend.username)}><MessageCircle size={15} /> Message</button>
+                  <button className="st-button st-call-end" type="button" onClick={() => void block(friend.username)}><ShieldOff size={15} /> Block</button>
                 </span>
               </li>
             ))}
@@ -94,7 +95,7 @@ export default function FriendSection({ session, overview, onRefresh, onOpenChat
             {overview.outgoingRequests.map((request) => (
               <li key={request.id}>
                 <span className="st-profile-avatar">{request.username.slice(0, 1)}</span>
-                <span className="st-social-person"><b>{request.username}</b><small>Request pending</small></span>
+                <span className="st-social-person"><b>{request.username}</b><small><Clock3 size={12} /> Request pending</small></span>
               </li>
             ))}
           </ul>
@@ -112,8 +113,8 @@ export default function FriendSection({ session, overview, onRefresh, onOpenChat
             {overview.blockedUsers.map((username) => (
               <li key={username}>
                 <span className="st-profile-avatar">{username.slice(0, 1)}</span>
-                <span className="st-social-person"><b>{username}</b><small>Cannot request, chat, or call you</small></span>
-                <button className="st-button st-button-secondary" type="button" onClick={() => void unblock(username)}>Unblock</button>
+                <span className="st-social-person"><b>{username}</b><small><ShieldCheck size={12} /> Cannot request, chat, or call you</small></span>
+                <button className="st-button st-button-secondary" type="button" onClick={() => void unblock(username)}><ShieldOff size={15} /> Unblock</button>
               </li>
             ))}
           </ul>
